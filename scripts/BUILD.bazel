@@ -1,6 +1,23 @@
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 sh_binary(
     name = "view_logs",
     srcs = ["view_logs.sh"],
+)
+
+exports_files(["install.sh"])
+
+# Installs a fake release from a local directory, twice, and checks the result.
+sh_test(
+    name = "install_test",
+    srcs = ["install_test.sh"],
+    args = [
+        "$(location install.sh)",
+        "$(location //build:release)",
+    ],
+    data = [
+        "install.sh",
+        "//build:release",
+    ],
 )

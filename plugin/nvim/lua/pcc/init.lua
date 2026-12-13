@@ -206,8 +206,9 @@ local default_opts = {
     -- This is the directory where the LSP client will write its logs.
     log_dir = os.getenv("PCC_LOG_DIR") or (vim.fn.stdpath("state") .. "/pcc/logs"),
 
-    -- This is where to find the PCC binary.
-    pcc_binary = os.getenv("PCC_BINARY") or (script_path() .. "/bin/pcc"),
+    -- This is where to find the PCC binary. In the release archive this file
+    -- is `pcc/lua/pcc/init.lua`, and the binary is `pcc/bin/pcc`.
+    pcc_binary = os.getenv("PCC_BINARY") or (script_path() .. "../../bin/pcc"),
 
     -- Database could be in the local state directory by default.
     db = os.getenv("PCC_DB") or (vim.fn.stdpath("state") .. "/pcc/db/db.sqlite"),

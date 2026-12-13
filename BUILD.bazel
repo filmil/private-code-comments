@@ -36,3 +36,8 @@ filegroup(
     name = "readme",
     srcs = ["README.md"],
 )
+
+filegroup(
+    name = "license",
+    srcs = ["LICENSE"],
+)
