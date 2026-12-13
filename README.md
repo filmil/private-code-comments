@@ -30,9 +30,36 @@ remains available to you for as long as you want.
 
 ## Installation
 
-Download the [release archive][rel], and unpack it into the directory
-`$HOME/.config`. This should create a directory `$HOME/.config/pcc` on your
-disk.
+Run the installer:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/filmil/private-code-comments/main/scripts/install.sh
+bash install.sh
+```
+
+It downloads the latest [release][rel] for your machine, checks its SHA-256,
+and unpacks it as `$HOME/.config/pcc`. It also links the binary as
+`$HOME/.local/bin/pcc`. Run it again to update; a run with nothing to do
+changes nothing. Use `bash install.sh --help` to see the options, such as
+`--version v1.2.3`.
+
+To install by hand, download `pcc-<version>-linux-<arch>.tar.gz` from the
+[releases page][rel], check it against `SHA256SUMS`, and unpack it into
+`$HOME/.config`:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf pcc-*.tar.gz -C "$HOME/.config"
+```
+
+Each archive has the following layout:
+
+```
+pcc/bin/pcc            the language server
+pcc/lua/pcc/init.lua   the Neovim plugin
+pcc/README.md
+pcc/LICENSE
+```
 
 [rel]: https://github.com/filmil/private-code-comments/releases
 

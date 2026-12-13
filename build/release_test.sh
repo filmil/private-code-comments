@@ -1,0 +1,32 @@
+#!/bin/bash
+# Checks that the release archive has exactly the expected files, and that the
+# binary in it is executable.
+#
+# Usage: release_test.sh <path to pcc-*.tar.gz>
+set -euo pipefail
+
+readonly archive="${1:?usage: release_test.sh <archive>}"
+
+readonly want="pcc/LICENSE
+pcc/README.md
+pcc/bin/pcc
+pcc/lua/pcc/init.lua"
+
+# List regular files only, without a leading "./".
+got="$(tar -tzvf "${archive}" | awk '$1 !~ /^d/ {print $NF}' | sed 's|^\./||' | LC_ALL=C sort)"
+readonly got
+
+if [[ "${got}" != "${want}" ]]; then
+  echo "unexpected archive contents" >&2
+  diff <(echo "${want}") <(echo "${got}") >&2 || true
+  exit 1
+fi
+
+mode="$(tar -tzvf "${archive}" | awk '$NF ~ /pcc\/bin\/pcc$/ {print $1}')"
+readonly mode
+if [[ "${mode}" != -rwxr-xr-x ]]; then
+  echo "pcc/bin/pcc has mode ${mode}, want -rwxr-xr-x" >&2
+  exit 1
+fi
+
+echo "OK: ${archive}"

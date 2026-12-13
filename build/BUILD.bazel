@@ -1,10 +1,13 @@
 load("@rules_pkg//pkg:mappings.bzl", "pkg_filegroup", "pkg_files", "pkg_attributes")
-load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(":my_package_name.bzl", "name_part_from_command_line")
+
+package(default_visibility = ["//visibility:public"])
 
 name_part_from_command_line(
     name = "name_part_from_command_line",
-    build_setting_default = "@set_me@",
+    build_setting_default = "dev",
 )
 
 attr_exec = pkg_attributes(
@@ -21,8 +24,9 @@ pkg_files(
 )
 
 pkg_files(
-    name = "release_readme",
+    name = "release_docs",
     srcs = [
+        "//:license",
         "//:readme",
     ],
 )
@@ -35,24 +39,32 @@ pkg_files(
     prefix = "lua/pcc",
 )
 
-pkg_files(
-    name = "init_lua",
-    srcs = [
-        "//plugin/nvim:init.lua",
-    ],
-    prefix = "lua",
-)
-
-
-pkg_zip(
+# The release archive. Unpacked in `$HOME/.config`, it creates the directory
+# `$HOME/.config/pcc`, which is a complete Neovim plugin:
+#
+#   pcc/bin/pcc            the language server
+#   pcc/lua/pcc/init.lua   the plugin
+#   pcc/README.md
+#   pcc/LICENSE
+#
+# The release workflow sets the name part to `<tag>-<os>-<arch>`.
+pkg_tar(
     name = "release",
     srcs = [
         ":release_bin",
+        ":release_docs",
         ":release_lua",
-        ":init_lua",
-        ":release_readme",
     ],
-    package_dir = "pcc-release",
-    package_file_name = "pcc-{name_part}.zip",
+    extension = "tar.gz",
+    package_dir = "pcc",
+    package_file_name = "pcc-{name_part}.tar.gz",
     package_variables = ":name_part_from_command_line",
+)
+
+# Checks the layout of the release archive.
+sh_test(
+    name = "release_test",
+    srcs = ["release_test.sh"],
+    args = ["$(location :release)"],
+    data = [":release"],
 )

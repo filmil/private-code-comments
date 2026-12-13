@@ -1,16 +1,18 @@
 # When run:
 # * runs tests to ensure that released version works.
 # * tags a new release based on main top of tree.
-# * builds a source bundle and uploads it into the release
-# * builds binaries and uploads them into the release
+# * builds one archive per platform, `pcc-<tag>-<os>-<arch>.tar.gz`, and
+#   uploads it into the release. The archive unpacks to a directory `pcc`.
+# * uploads `SHA256SUMS`, with the SHA-256 of every archive.
+#
+# GitHub adds the source archives to each release by itself.
 #
 # The workflow can be run manually, otherwise it runs once a week.
 name: Tag and Release
 
 env:
-  # The name of the binary to package. This workflow packages a single binary
-  # into a zip file.
-  BINARY_NAME: "bazel-bin/build/pcc"
+  # The path prefix of the archive that `//build:release` writes.
+  ARCHIVE_PREFIX: "bazel-bin/build/pcc"
 
 on:
   schedule:
@@ -68,30 +70,6 @@ jobs:
         with:
           tag: ${{ steps.tag_version.outputs.new_tag }}
           generateReleaseNotes: true
-      - name: Get release tag
-        if: steps.tag_version.outputs.new_tag != ''
-        id: get_version
-        run: echo "VERSION=${{ steps.tag_version.outputs.new_tag }}" >> $GITHUB_ENV
-      - name: Get repo name
-        if: steps.tag_version.outputs.new_tag != ''
-        id: get_repo_name
-        run: echo "REPO_NAME=$(echo '${{ github.repository }}' | awk -F '/' '{print $2}')" >> $GITHUB_ENV
-      - name: "Publish source archive"
-        if: steps.tag_version.outputs.new_tag != ''
-        uses: thedoctor0/zip-release@0.7.5
-        with:
-          type: 'zip'
-          filename: "${{ env.REPO_NAME }}-${{ env.VERSION }}.zip"
-          exclusions: '*.git* /*node_modules/* .editorconfig /bazel-*'
-      - name: "Upload source archive"
-        if: steps.tag_version.outputs.new_tag != ''
-        uses: ncipollo/release-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag: ${{ steps.tag_version.outputs.new_tag }}
-          allowUpdates: true
-          artifacts: "${{ env.REPO_NAME }}-${{ env.VERSION }}.zip"
 
   release:
     needs: tag
@@ -124,6 +102,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           allowUpdates: true
-          artifacts: "${{ env.BINARY_NAME }}-${{ needs.tag.outputs.tag_name}}-${{ matrix.os }}-${{ matrix.arch }}.zip"
+          artifacts: "${{ env.ARCHIVE_PREFIX }}-${{ needs.tag.outputs.tag_name}}-${{ matrix.os }}-${{ matrix.arch }}.tar.gz"
           tag: ${{ needs.tag.outputs.tag_name }}
 
+  # Runs after all archives are uploaded, so that the list is complete.
+  checksums:
+    needs: [tag, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.tag.outputs.tag_name }}
+    steps:
+      - name: "Download the release archives"
+        run: gh release download "${TAG}" --repo "${{ github.repository }}" --pattern 'pcc-*.tar.gz' --dir dist
+      - name: "Write SHA256SUMS"
+        run: cd dist && sha256sum pcc-*.tar.gz > SHA256SUMS && cat SHA256SUMS
+      - name: "Upload SHA256SUMS"
+        run: gh release upload "${TAG}" dist/SHA256SUMS --repo "${{ github.repository }}" --clobber
