@@ -38,18 +38,21 @@ bash install.sh
 ```
 
 It downloads the latest [release][rel] for your machine, checks its SHA-256,
-and unpacks it as `$HOME/.config/pcc`. It also links the binary as
-`$HOME/.local/bin/pcc`. Run it again to update; a run with nothing to do
+and unpacks it as `$HOME/.config/pcc` (or `$XDG_CONFIG_HOME/pcc`, if that is
+set). It also links the binary as `$HOME/.local/bin/pcc`. Releases exist for
+Linux on `amd64` and `386`. Run it again to update; a run with nothing to do
 changes nothing. Use `bash install.sh --help` to see the options, such as
 `--version v1.2.3`.
 
-To install by hand, download `pcc-<version>-linux-<arch>.tar.gz` from the
-[releases page][rel], check it against `SHA256SUMS`, and unpack it into
-`$HOME/.config`:
+To install by hand, download `pcc-<version>-linux-<arch>.tar.gz` and
+`SHA256SUMS` from the [releases page][rel] into an empty directory. Check the
+archive, unpack it into `$HOME/.config`, and link the binary:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
+mkdir -p "$HOME/.config" "$HOME/.local/bin"
 tar -xzf pcc-*.tar.gz -C "$HOME/.config"
+ln -sfn "$HOME/.config/pcc/bin/pcc" "$HOME/.local/bin/pcc"
 ```
 
 Each archive has the following layout:

@@ -1,9 +1,11 @@
 # When run:
 # * runs tests to ensure that released version works.
-# * tags a new release based on main top of tree.
+# * tags a new release based on main top of tree, and creates it as a draft.
 # * builds one archive per platform, `pcc-<tag>-<os>-<arch>.tar.gz`, and
 #   uploads it into the release. The archive unpacks to a directory `pcc`.
-# * uploads `SHA256SUMS`, with the SHA-256 of every archive.
+# * uploads `SHA256SUMS`, with the SHA-256 of every archive, and publishes the
+#   release. The release stays a draft until then, so that "latest" never
+#   names a release without its files.
 #
 # GitHub adds the source archives to each release by itself.
 #
@@ -70,11 +72,15 @@ jobs:
         with:
           tag: ${{ steps.tag_version.outputs.new_tag }}
           generateReleaseNotes: true
+          # Published by the `checksums` job, when all files are uploaded.
+          draft: true
 
   release:
     needs: tag
     if: needs.tag.outputs.tag_name != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     strategy:
       matrix:
         arch: ["386", "amd64"]
@@ -97,17 +103,18 @@ jobs:
             --//build:name_part_from_command_line=${{ needs.tag.outputs.tag_name }}-${{ matrix.os }}-${{ matrix.arch }} \
             //build:release
       - name: "Publish ${{ matrix.os }}_${{ matrix.arch }}"
-        uses: ncipollo/release-action@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          allowUpdates: true
-          artifacts: "${{ env.ARCHIVE_PREFIX }}-${{ needs.tag.outputs.tag_name}}-${{ matrix.os }}-${{ matrix.arch }}.tar.gz"
-          tag: ${{ needs.tag.outputs.tag_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.tag.outputs.tag_name }}
+        run: |
+          gh release upload "${TAG}" \
+            "${ARCHIVE_PREFIX}-${TAG}-${{ matrix.os }}-${{ matrix.arch }}.tar.gz" \
+            --repo "${{ github.repository }}" --clobber
 
   # Runs after all archives are uploaded, so that the list is complete.
   checksums:
     needs: [tag, release]
+    if: needs.tag.outputs.tag_name != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -118,6 +125,15 @@ jobs:
       - name: "Download the release archives"
         run: gh release download "${TAG}" --repo "${{ github.repository }}" --pattern 'pcc-*.tar.gz' --dir dist
       - name: "Write SHA256SUMS"
-        run: cd dist && sha256sum pcc-*.tar.gz > SHA256SUMS && cat SHA256SUMS
+        run: |
+          cd dist
+          # Keep this list the same as the `release` job's matrix.
+          for platform in linux-386 linux-amd64; do
+            test -f "pcc-${TAG}-${platform}.tar.gz"
+          done
+          sha256sum pcc-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
       - name: "Upload SHA256SUMS"
         run: gh release upload "${TAG}" dist/SHA256SUMS --repo "${{ github.repository }}" --clobber
+      - name: "Publish the release"
+        run: gh release edit "${TAG}" --repo "${{ github.repository }}" --draft=false

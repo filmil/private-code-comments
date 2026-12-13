@@ -208,6 +208,7 @@ local default_opts = {
 
     -- This is where to find the PCC binary. In the release archive this file
     -- is `pcc/lua/pcc/init.lua`, and the binary is `pcc/bin/pcc`.
+    -- `script_path()` ends with a path separator.
     pcc_binary = os.getenv("PCC_BINARY") or (script_path() .. "../../bin/pcc"),
 
     -- Database could be in the local state directory by default.
