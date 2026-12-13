@@ -29,4 +29,19 @@ if [[ "${mode}" != -rwxr-xr-x ]]; then
   exit 1
 fi
 
+# The plugin finds the binary relative to its own file. Check that the path
+# it uses leads to the binary in the unpacked archive.
+unpack="$(mktemp -d "${TEST_TMPDIR:-/tmp}/release_test.XXXXXX")"
+readonly unpack
+tar -xzf "${archive}" -C "${unpack}"
+readonly plugin_dir="${unpack}/pcc/lua/pcc/"
+if ! grep -qF 'script_path() .. "../../bin/pcc"' "${plugin_dir}init.lua"; then
+  echo "init.lua no longer uses the default binary path this test checks" >&2
+  exit 1
+fi
+if [[ ! -x "${plugin_dir}../../bin/pcc" ]]; then
+  echo "the plugin's default binary path does not lead to pcc/bin/pcc" >&2
+  exit 1
+fi
+
 echo "OK: ${archive}"
